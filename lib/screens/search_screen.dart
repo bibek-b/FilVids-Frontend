@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+import '../models/topic.dart';
 
 class SearchScreen extends StatelessWidget {
-  const SearchScreen({super.key});
+  final Topic topic;
+
+  const SearchScreen({super.key, required this.topic});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Search')),
-      body: const Center(child: Text('Search (Phase 3)')),
+      appBar: AppBar(title: Text(topic.name)),
+      body: Center(child: Text('Search for ${topic.name} (Phase 3)')),
     );
   }
 }
