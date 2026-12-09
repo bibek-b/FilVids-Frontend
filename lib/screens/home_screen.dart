@@ -38,7 +38,9 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     } catch (e) {
       setState(() {
-        _errorMessage = 'Could not load topics.';
+        _errorMessage = e is ApiException
+            ? e.userMessage
+            : 'Something went wrong. Please try again.';
         _isLoading = false;
       });
     }

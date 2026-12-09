@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/topic.dart';
+import '../services/api_services.dart';
 
 class TopicSelectionScreen extends StatefulWidget {
   final List<Topic> topics;
@@ -11,16 +12,36 @@ class TopicSelectionScreen extends StatefulWidget {
 }
 
 class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
+  final ApiService _api = ApiService();
+
+  // Topics whose switch is currently being saved.
+  final Set<String> _savingIds = {};
+
   List<String> _categories() {
     // Unique category names, keeping original order.
     return widget.topics.map((t) => t.category).toSet().toList();
   }
 
-  void _toggleTopic(Topic topic, bool value) {
-    setState(() {
-      topic.enabled = value;
-    });
-    // Phase 4: call PUT /api/topics/:topicId here.
+  Future<void> _toggleTopic(Topic topic, bool value) async {
+    setState(() => _savingIds.add(topic.id));
+
+    try {
+      final updated = await _api.updateTopic(topic.id, value);
+      topic.enabled = updated.enabled; // trust the backend's answer
+    } on ApiException catch (e) {
+      _showMessage(e.userMessage);
+    } catch (_) {
+      _showMessage('Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => _savingIds.remove(topic.id));
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   @override
@@ -43,7 +64,10 @@ class _TopicSelectionScreenState extends State<TopicSelectionScreen> {
                   (topic) => SwitchListTile(
                     title: Text(topic.name),
                     value: topic.enabled,
-                    onChanged: (value) => _toggleTopic(topic, value),
+                    // null disables the switch while saving
+                    onChanged: _savingIds.contains(topic.id)
+                        ? null
+                        : (value) => _toggleTopic(topic, value),
                   ),
                 ),
           ],
