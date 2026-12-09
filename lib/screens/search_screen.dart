@@ -16,6 +16,7 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
+  static const int _maxQueryLength = 100;
   final ApiService _api = ApiService();
   final TextEditingController _queryController = TextEditingController();
 
@@ -97,6 +98,13 @@ class _SearchScreenState extends State<SearchScreen> {
       setState(() => _searchError = 'Please enter what you want to learn.');
       return;
     }
+    if (query.length > _maxQueryLength) {
+      setState(() {
+        _searchError =
+            'Please keep your search under $_maxQueryLength characters.';
+      });
+      return;
+    }
 
     FocusScope.of(context).unfocus(); // hide keyboard
 
@@ -125,8 +133,8 @@ class _SearchScreenState extends State<SearchScreen> {
         // don't repeat it here.
         _searchError =
             (e.code == 'DAILY_LIMIT_REACHED' && refreshed && _limitReached)
-                ? null
-                : e.userMessage;
+            ? null
+            : e.userMessage;
         _isSearching = false;
       });
     } catch (_) {
@@ -159,11 +167,19 @@ class _SearchScreenState extends State<SearchScreen> {
           TextField(
             controller: _queryController,
             enabled: !_limitReached,
+            maxLength: _maxQueryLength,
             textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _isSearching || _limitReached ? null : _search(),
+            onChanged: (_) {
+              // Clear the old error as soon as the user edits the query.
+              if (_searchError != null) {
+                setState(() => _searchError = null);
+              }
+            },
+            onSubmitted: (_) =>
+                _isSearching || _limitReached ? null : _search(),
             decoration: const InputDecoration(
-              labelText: 'What do you want to learn?',
-              hintText: 'e.g. beginner fingerstyle guitar',
+              labelText: 'What"s the reason you being here ?',
+              hintText: '...',
               border: OutlineInputBorder(),
             ),
           ),
