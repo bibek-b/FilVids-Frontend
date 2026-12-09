@@ -14,6 +14,28 @@ class ApiException implements Exception {
 
   ApiException(this.code);
 
+  /// Friendly text for the user. Raw errors are never shown.
+  String get userMessage {
+    switch (code) {
+      case 'INVALID_SEARCH':
+        return 'Please enter a valid search.';
+      case 'TOPIC_NOT_ALLOWED':
+        return 'That search is outside the approved topic.';
+      case 'DAILY_LIMIT_REACHED':
+        return 'You have used all searches for this topic today. Come back tomorrow.';
+      case 'NO_ELIGIBLE_VIDEO':
+        return 'No suitable video was found. Try different words.';
+      case 'NOT_FOUND':
+        return 'The requested item was not found.';
+      case 'TIMEOUT':
+        return 'The server took too long to respond. Please try again.';
+      case 'NETWORK_ERROR':
+        return 'Could not reach the server. Check your connection.';
+      default:
+        return 'Something went wrong on the server. Please try again.';
+    }
+  }
+
   @override
   String toString() => 'ApiException($code)';
 }
