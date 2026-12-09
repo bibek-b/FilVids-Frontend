@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:focustube/config/secrets.dart';
 import 'package:http/http.dart' as http;
-import '../config/api_config.dart';
 import '../models/topic.dart';
 import '../models/usage.dart';
 import '../models/video.dart';
@@ -45,18 +45,14 @@ class ApiService {
         body: jsonEncode({'enabled': enabled}),
       ),
     );
-    return _parse(
-      () => Topic.fromJson(body['topic'] as Map<String, dynamic>),
-    );
+    return _parse(() => Topic.fromJson(body['topic'] as Map<String, dynamic>));
   }
 
   Future<Usage> getUsage(String topicId) async {
     final body = await _send(
       () => http.get(_uri('/api/usage', {'topicId': topicId})),
     );
-    return _parse(
-      () => Usage.fromJson(body['usage'] as Map<String, dynamic>),
-    );
+    return _parse(() => Usage.fromJson(body['usage'] as Map<String, dynamic>));
   }
 
   Future<SearchResult> search(String topicId, String query) async {
@@ -82,8 +78,9 @@ class ApiService {
   };
 
   Uri _uri(String path, [Map<String, String>? queryParameters]) {
-    return Uri.parse('${ApiConfig.baseUrl}$path')
-        .replace(queryParameters: queryParameters);
+    return Uri.parse(
+      '${baseUrl}$path',
+    ).replace(queryParameters: queryParameters);
   }
 
   /// Sends the request, applies the timeout, and returns the decoded JSON.
@@ -93,7 +90,7 @@ class ApiService {
   ) async {
     final http.Response response;
     try {
-      response = await request().timeout(ApiConfig.timeout);
+      response = await request().timeout(const Duration(seconds: 10));
     } on TimeoutException {
       throw ApiException('TIMEOUT');
     } catch (_) {
