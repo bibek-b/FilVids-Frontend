@@ -19,10 +19,15 @@ class _SearchScreenState extends State<SearchScreen> {
   final ApiService _api = ApiService();
   final TextEditingController _queryController = TextEditingController();
 
+  // Usage state
   Usage? _usage;
+  bool _isLoadingUsage = true;
+  String? _usageError;
+
+  // Search state
   Video? _video;
   bool _isSearching = false;
-  String? _errorMessage;
+  String? _searchError;
 
   @override
   void initState() {
@@ -36,19 +41,60 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
+  // ---------- usage ----------
+
   Future<void> _loadUsage() async {
+    setState(() {
+      _isLoadingUsage = true;
+      _usageError = null;
+    });
+
     try {
       final usage = await _api.getUsage(widget.topic.id);
-      setState(() => _usage = usage);
-    } catch (e) {
-      setState(() => _errorMessage = 'Could not load your daily usage.');
+      if (!mounted) return;
+      setState(() {
+        _usage = usage;
+        _isLoadingUsage = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _usageError = e.userMessage;
+        _isLoadingUsage = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _usageError = 'Could not load your daily usage.';
+        _isLoadingUsage = false;
+      });
     }
   }
+
+  /// Refreshes usage after a failed search. Never throws.
+  /// Returns true if the refresh worked.
+  Future<bool> _refreshUsageQuietly() async {
+    try {
+      final usage = await _api.getUsage(widget.topic.id);
+      if (!mounted) return false;
+      setState(() {
+        _usage = usage;
+        _usageError = null;
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  bool get _limitReached => _usage != null && _usage!.remaining <= 0;
+
+  // ---------- search ----------
 
   Future<void> _search() async {
     final query = _queryController.text.trim();
     if (query.isEmpty) {
-      setState(() => _errorMessage = 'Please enter what you want to learn.');
+      setState(() => _searchError = 'Please enter what you want to learn.');
       return;
     }
 
@@ -56,45 +102,39 @@ class _SearchScreenState extends State<SearchScreen> {
 
     setState(() {
       _isSearching = true;
-      _errorMessage = null;
+      _searchError = null;
       _video = null;
     });
 
     try {
       final result = await _api.search(widget.topic.id, query);
+      if (!mounted) return;
       setState(() {
         _video = result.video;
-        _usage = result.usage;
+        _usage = result.usage; // numbers come from the backend only
+        _usageError = null;
         _isSearching = false;
       });
     } on ApiException catch (e) {
-      // The limit may have changed, so refresh the usage numbers.
-      final usage = await _api.getUsage(widget.topic.id);
+      // The backend may have changed the numbers (for example, the limit
+      // was reached), so ask it again.
+      final refreshed = await _refreshUsageQuietly();
+      if (!mounted) return;
       setState(() {
-        _usage = usage;
-        _errorMessage = _messageForCode(e.code);
+        // If the limit message is already shown under the counter,
+        // don't repeat it here.
+        _searchError =
+            (e.code == 'DAILY_LIMIT_REACHED' && refreshed && _limitReached)
+                ? null
+                : e.userMessage;
         _isSearching = false;
       });
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
-        _errorMessage = 'Something went wrong. Please try again.';
+        _searchError = 'Something went wrong. Please try again.';
         _isSearching = false;
       });
-    }
-  }
-
-  String _messageForCode(String code) {
-    switch (code) {
-      case 'DAILY_LIMIT_REACHED':
-        return 'You have used all ${_usage?.limit ?? 3} searches for this topic today. Come back tomorrow.';
-      case 'TOPIC_NOT_ALLOWED':
-        return 'That search is not allowed for this topic.';
-      case 'NO_ELIGIBLE_VIDEO':
-        return 'No suitable video was found. Try different words.';
-      case 'INVALID_SEARCH':
-        return 'Please enter a valid search.';
-      default:
-        return 'Something went wrong. Please try again.';
     }
   }
 
@@ -105,7 +145,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  bool get _limitReached => _usage != null && _usage!.remaining <= 0;
+  // ---------- UI ----------
 
   @override
   Widget build(BuildContext context) {
@@ -114,17 +154,17 @@ class _SearchScreenState extends State<SearchScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _buildUsageText(),
+          _buildUsageArea(),
           const SizedBox(height: 16),
           TextField(
             controller: _queryController,
             enabled: !_limitReached,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _isSearching || _limitReached ? null : _search(),
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               labelText: 'What do you want to learn?',
               hintText: 'e.g. beginner fingerstyle guitar',
-              border: const OutlineInputBorder(),
+              border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
@@ -139,13 +179,53 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildUsageText() {
-    if (_usage == null) {
-      return const Text('Loading daily usage...');
+  Widget _buildUsageArea() {
+    if (_isLoadingUsage) {
+      return const Row(
+        children: [
+          SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          SizedBox(width: 12),
+          Text('Loading daily usage...'),
+        ],
+      );
     }
-    return Text(
-      'Searches left today: ${_usage!.remaining} of ${_usage!.limit}',
-      style: Theme.of(context).textTheme.titleMedium,
+
+    if (_usage == null) {
+      // Loading failed and we have no numbers to show.
+      return Row(
+        children: [
+          Expanded(
+            child: Text(
+              _usageError ?? 'Could not load your daily usage.',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+          TextButton(onPressed: _loadUsage, child: const Text('Retry')),
+        ],
+      );
+    }
+
+    final usage = _usage!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Searches left today: ${usage.remaining} of ${usage.limit}',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        if (_limitReached) ...[
+          const SizedBox(height: 8),
+          Text(
+            'You have used all ${usage.limit} searches for this topic today. '
+            'Come back tomorrow.',
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+      ],
     );
   }
 
@@ -154,9 +234,9 @@ class _SearchScreenState extends State<SearchScreen> {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (_errorMessage != null) {
+    if (_searchError != null) {
       return Text(
-        _errorMessage!,
+        _searchError!,
         style: TextStyle(color: Theme.of(context).colorScheme.error),
       );
     }
