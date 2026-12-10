@@ -112,7 +112,7 @@ class ApiService {
   ) async {
     final http.Response response;
     try {
-      response = await request().timeout(const Duration(seconds: 10));
+      response = await request().timeout(const Duration(seconds: 40));
     } on TimeoutException {
       throw ApiException('TIMEOUT');
     } catch (_) {
