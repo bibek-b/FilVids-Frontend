@@ -73,7 +73,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('FocusTube'),
+        title: const Text('FilVids'),
         actions: [
           IconButton(
             icon: const Icon(Icons.settings),
