@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'screens/home_screen.dart';
 
 void main() {
-  runApp(const FocusTubeApp());
+  runApp(const FilVidsApp());
 }
 
-class FocusTubeApp extends StatelessWidget {
-  const FocusTubeApp({super.key});
+class FilVidsApp extends StatelessWidget {
+  const FilVidsApp({super.key});
 
   @override
   Widget build(BuildContext context) {
